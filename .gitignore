@@ -1,0 +1,4 @@
+/envguard
+/dist/
+.env
+*.test

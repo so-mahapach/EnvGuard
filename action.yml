@@ -1,0 +1,56 @@
+name: envguard
+description: Validate .env files against a schema, diff them against .env.example, and scan for committed secrets.
+author: Agbenu ochulu
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  command:
+    description: "validate, diff, scan or check (all of them)"
+    default: check
+  env-file:
+    description: The .env file to validate (skipped by `check` if it does not exist, as it usually isn't committed)
+    default: .env
+  schema:
+    description: Path to the schema file
+    default: .env.schema
+  example:
+    description: Path to the template file to diff against
+    default: .env.example
+  paths:
+    description: Space-separated paths to scan for secrets
+    default: "."
+  strict:
+    description: Fail on warnings as well as errors
+    default: "false"
+  version:
+    description: envguard version to install (a tag like v1.0.0, or latest)
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version: stable
+        cache: false
+    - name: Install envguard
+      shell: bash
+      run: go install "github.com/so-mahapach/envguard/cmd/envguard@${{ inputs.version }}"
+    - name: Run envguard
+      shell: bash
+      env:
+        CMD: ${{ inputs.command }}
+        ENV_FILE: ${{ inputs.env-file }}
+        SCHEMA: ${{ inputs.schema }}
+        EXAMPLE: ${{ inputs.example }}
+        SCAN_PATHS: ${{ inputs.paths }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        # Inputs go through env vars, never interpolated into the script,
+        # so a crafted input can't inject shell commands.
+        args=("$CMD" -format github -env "$ENV_FILE" -schema "$SCHEMA" -example "$EXAMPLE")
+        [ "$STRICT" = "true" ] && args+=(-strict)
+        read -r -a paths <<< "$SCAN_PATHS"
+        "$(go env GOPATH)/bin/envguard" "${args[@]}" "${paths[@]}"
